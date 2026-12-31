@@ -80,10 +80,10 @@ export function OutputToggle({
   // dot own the wording for "something needs your attention" — a screen
   // reader user switching between the two controls should hear two distinct
   // claims, not the same one twice.
-  const action = outputOpen ? t("common.close") : t("common.open");
+  // The open state is aria-pressed's to say, so the name never changes with it.
   const bellLabel = hasNotices
-    ? tn("console.bellLabel", noticeCount, { action })
-    : t("console.bellLabelEmpty", { action });
+    ? tn("console.bellLabel", noticeCount)
+    : t("console.bellLabelEmpty");
 
   return (
     <Button
@@ -126,14 +126,22 @@ export function OutputToggle({
           />
         )
       )}
-      {/* Keep the render status available to assistive tech, and as the stable
-          `render-status` hook the smoke/capture scripts read for completion. */}
-      {derived && (
-        <span className="render-status sr-only" role="status" aria-live="polite">
-          {t("status.renderStatusPrefix", { status: derived.text })}
-        </span>
-      )}
     </Button>
+  );
+}
+
+/**
+ * Live region for the render status, and the stable `render-status` hook the
+ * smoke/capture scripts read for completion. Mounted at the shell root for the
+ * same reason as NoticeAnnouncer below.
+ */
+export function RenderStatusAnnouncer({ rendering, ready, result, stale }: RenderStatusInput) {
+  useLocale(); // subscription only (see the rule in CLAUDE.md)
+  const { text } = deriveRenderStatus({ rendering, ready, result, stale });
+  return (
+    <span className="render-status sr-only" role="status" aria-live="polite">
+      {t("status.renderStatusPrefix", { status: text })}
+    </span>
   );
 }
 

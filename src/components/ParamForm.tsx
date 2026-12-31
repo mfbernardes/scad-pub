@@ -677,11 +677,15 @@ export const ParamForm = memo(function ParamForm({ design, values, onChange, sea
           {failure.body && <p className="mt-[0.2rem] pl-[1.1rem] text-muted-foreground">{failure.body}</p>}
         </div>
       )}
-      {groups.length === 0 && (
-        <p className="px-1 py-5 text-center text-[0.9rem] text-muted-foreground">
-          {q ? t("paramForm.noMatches", { search }) : t("paramForm.nothingToCustomize")}
-        </p>
-      )}
+      {/* Always mounted: a live region inserted with its text already in it may
+          not be announced. */}
+      <div role="status">
+        {groups.length === 0 && (
+          <p className="px-1 py-5 text-center text-[0.9rem] text-muted-foreground">
+            {q ? t("paramForm.noMatches", { search }) : t("paramForm.nothingToCustomize")}
+          </p>
+        )}
+      </div>
       {groups.map(({ section, params }) => {
         const isOpen = openSections[section] ?? !collapsedDefault.has(section);
         return (

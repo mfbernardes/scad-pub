@@ -48,11 +48,10 @@ function lxAt(v, tag, defaultTag) {
 // Ensure the output console is open. It auto-opens when a render first surfaces
 // a notice/assert, but a manual close (or a notice present before this point)
 // means it may be shut, so click the Output bell when it's not already open.
-// The bell's label is "Open Messages" while closed.
 async function openConsole(page) {
   if (await page.locator(".output-console").count()) return;
   // Desktop bell (the mobile top bar's twin is CSS-hidden at this viewport).
-  await page.locator('.command-bar__output[aria-label^="Open Messages"]').click().catch(() => {});
+  await page.locator('.command-bar__output[aria-pressed="false"]').click().catch(() => {});
   await page.waitForSelector(".output-console", { timeout: 3000 }).catch(() => {});
 }
 
@@ -2449,6 +2448,10 @@ async function checkSheetFocusTrap({ browser, base, check }) {
       (await page.locator('.bottom-sheet[aria-modal="true"]').count()) === 1,
       "the Full sheet is announced as a modal"
     );
+    check(
+      await page.locator(".render-status").evaluate((el) => !el.closest("[inert], [aria-hidden='true']")),
+      "render status can still be announced while the sheet is Full"
+    );
     // The scrim exists as a click target but must not be in anyone's tab order.
     check(
       (await page.locator(".sheet-scrim").getAttribute("tabindex")) === "-1",
@@ -2475,6 +2478,131 @@ async function checkSheetFocusTrap({ browser, base, check }) {
       outside.length === 0,
       `40 forward tabs all land inside the modal sheet (escaped to: ${[...new Set(outside)].join(", ")})`
     );
+  } finally {
+    await context.close();
+  }
+}
+
+// Tabbing backwards must not park focus under a pinned section header
+// (WCAG 2.4.11). A short window, so the form has to scroll.
+async function checkFocusNotObscured({ browser, base, check, paramsTabName }) {
+  console.log("=== focus is never hidden under a sticky header ===");
+  const context = await browser.newContext({ ...PINNED_LOCALE, viewport: { width: 1280, height: 600 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+    await page.getByRole("tab", { name: paramsTabName }).click();
+    await page.locator('.auto-render [role="switch"]').focus();
+    const hidden = [];
+    let stops = 0;
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Shift+Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el?.closest(".param-form")) return null;
+        const r = el.getBoundingClientRect();
+        const seen = [0.1, 0.5, 0.9].some((f) => {
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height * f);
+          return !!top && (el.contains(top) || top.contains(el));
+        });
+        return { seen, name: el.getAttribute("aria-label") || el.textContent.trim().slice(0, 40) };
+      });
+      if (!stop) {
+        if (stops) break;
+        continue;
+      }
+      stops++;
+      if (!stop.seen) hidden.push(stop.name);
+    }
+    check(stops > 5 && hidden.length === 0, `${stops} backward stops in the form are all visible (hidden: ${hidden.join(", ")})`);
+  } finally {
+    await context.close();
+  }
+}
+
+// The browser's own text-size setting scales rem, not px (WCAG 1.4.4), and the
+// panel's width has a single-click control as well as a drag (2.5.7).
+async function checkPanelSizing({ browser, base, check, uiText, presetsTabName }) {
+  console.log("=== the panel at 200% text, and its width button ===");
+  const context = await browser.newContext({ ...PINNED_LOCALE, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+    const panel = page.locator(".param-panel");
+    const width = async () => Math.round((await panel.boundingBox()).width);
+
+    const cycle = page.getByRole("button", { name: uiText("panel.cycleWidth"), exact: true });
+    const seen = new Set();
+    const start = await width();
+    do {
+      seen.add(await width());
+      await cycle.click();
+    } while (seen.size < 10 && !seen.has(await width()));
+    check(seen.size >= 3 && (await width()) === start, `clicking cycles the panel through set widths (${[...seen].join(", ")})`);
+
+    await page.getByRole("tab", { name: presetsTabName }).click();
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    const clipped = await panel.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return [...el.querySelectorAll("button, input")]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          return r.width && (r.right > box.right + 1 || r.left < box.left - 1);
+        })
+        .map((b) => b.getAttribute("aria-label") || b.textContent.trim());
+    });
+    check(clipped.length === 0, `nothing in the panel is cut off at 200% text size (${clipped.join(", ")})`);
+  } finally {
+    await context.close();
+  }
+}
+
+// WCAG 4.1.3 and 4.1.2: status text has to sit in a live region that exists
+// before it changes, outside anything inert, and a toggle's name must not
+// change along with its pressed state.
+async function checkStatusMessages({ browser, base, check, paramsTabName, presetsTabName }) {
+  console.log("=== status messages and the Messages button ===");
+  const context = await browser.newContext({ ...PINNED_LOCALE, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+
+    const bell = page.locator(".command-bar__output");
+    const state = () => bell.evaluate((el) => [el.getAttribute("aria-label").split(" — ")[0], el.getAttribute("aria-pressed")]);
+    const before = await state();
+    await bell.click();
+    const after = await state();
+    check(before[0] === after[0] && before[1] !== after[1], `the bell keeps its name and flips its state (${before} -> ${after})`);
+    if (await page.locator(".output-console").count()) await page.locator(".output-console__close").click();
+
+    await page.getByRole("tab", { name: paramsTabName }).click();
+    const region = await page.locator('.param-form > [role="status"]').elementHandle();
+    await page.locator("#param-search-input").fill("zzzz-no-such-setting");
+    await page.waitForFunction((el) => el.isConnected && el.textContent.includes("zzzz"), region, { timeout: 3000 }).then(
+      () => check(true, "an empty search is announced"),
+      () => check(false, "an empty search is announced")
+    );
+    await page.locator("#param-search-input").fill("");
+
+    await page.getByRole("tab", { name: presetsTabName }).click();
+    await page.locator('.preset-picker input[type="file"]').first().setInputFiles({
+      name: "broken.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("not json"),
+    });
+    const toast = page.locator("[data-sonner-toast]", { hasText: "broken.json" });
+    await toast.waitFor({ state: "visible", timeout: 3000 });
+    const close = toast.locator("[data-close-button]");
+    await page.mouse.move(640, 850);
+    await page.waitForTimeout(5000); // past Sonner's own 4s
+    check(await toast.isVisible(), "a failed import stays until it is dismissed");
+    const box = await close.boundingBox();
+    check(box.width >= 24 && box.height >= 24, `its close button is at least 24px (${box.width}x${box.height})`);
+    await close.click();
+    await toast.waitFor({ state: "detached", timeout: 3000 });
   } finally {
     await context.close();
   }
@@ -2613,6 +2741,15 @@ async function checkMobileFocus({ browser, base, check, uiText }) {
       const help = page.locator('[data-slot="dialog-content"]');
       await help.waitFor({ state: "visible", timeout: 3000 });
       await settleAnimations(page);
+      check(
+        await help.evaluate((el) => el.contains(document.activeElement)),
+        `opening Help moves focus into it (round ${round})`
+      );
+      const target = await page.locator('[data-slot="dialog-close"]').boundingBox();
+      check(
+        target.width >= 44 && target.height >= 44,
+        `its close button is a full touch target (${target.width}x${target.height})`
+      );
       await page.keyboard.press("Escape");
       await help.waitFor({ state: "detached", timeout: 3000 });
       await page.waitForTimeout(150);
@@ -2799,6 +2936,9 @@ const OWN_CONTEXT_CHECKS = [
   checkMobileFocus,
   checkFocusRingContrast,
   checkForcedColors,
+  checkFocusNotObscured,
+  checkPanelSizing,
+  checkStatusMessages,
   checkGermanLocale,
 ];
 

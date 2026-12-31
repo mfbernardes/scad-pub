@@ -1,7 +1,7 @@
 // FileInput.tsx: a hidden <input type="file"> plus a caller-supplied trigger.
 // `children` receives an `open()` callback to wire onto any button.
 import { useRef, type ReactNode } from "react";
-import { toast } from "sonner";
+import { importError } from "../lib/importError";
 import { t } from "../lib/i18n";
 import { useLocale } from "../lib/localeStore";
 
@@ -31,7 +31,7 @@ export function FileInput({ accept, onFile, children }: Props) {
           e.target.value = "";
           if (!file) return;
           Promise.resolve(onFile(file)).catch((err) => {
-            toast.error(
+            importError(
               t("fileInput.readError", {
                 name: file.name,
                 reason: err instanceof Error ? err.message : String(err),

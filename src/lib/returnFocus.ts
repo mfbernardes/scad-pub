@@ -13,12 +13,17 @@ function focusLost(): boolean {
   return !document.activeElement || document.activeElement === document.body;
 }
 
-/** `el`, then its focusable ancestors, nearest first. Read while `el` is still
- *  attached: afterwards the chain up to the document is gone. */
+/** `el`, then its focusable ancestors, nearest first; a popover is followed by
+ *  the button that opened it. Read while `el` is still attached: afterwards the
+ *  chain up to the document is gone. */
 function focusChain(el: HTMLElement): HTMLElement[] {
   const chain = [el];
   for (let p = el.parentElement; p; p = p.parentElement) {
     if (p.hasAttribute("tabindex")) chain.push(p);
+    if (p.dataset.slot === "popover-content") {
+      const trigger = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(p.id)}"]`);
+      if (trigger) chain.push(trigger);
+    }
   }
   return chain;
 }
@@ -48,9 +53,8 @@ export function keepFocus(el: HTMLElement, prefer?: HTMLElement | null): void {
  * opened from state instead.
  *
  * The opener is tracked rather than read once: a dialog opened from the mobile
- * "⋮" menu mounts while focus is still on a menu row that is about to unmount,
- * and the popover then hands focus to the "⋮" button, which is the one to
- * return to.
+ * "⋮" menu can mount while focus is still on a menu row that is about to
+ * unmount, after which the popover hands focus to the "⋮" button.
  */
 export function ReturnFocus(): null {
   const chain = useRef<HTMLElement[] | null>(null);

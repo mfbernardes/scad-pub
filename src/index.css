@@ -38,11 +38,13 @@
   --color-accent-foreground: var(--text);
   --color-destructive: var(--danger);
   --color-destructive-foreground: #ffffff;
+  --color-danger-solid: var(--danger-solid);
   --color-border: var(--line);
-  --color-input: var(--line);
+  --color-input: var(--line-strong);
   --color-ring: var(--focus);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
+  --color-warn-solid: var(--warn-solid);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
   --color-brand: var(--accent);
@@ -84,6 +86,7 @@
   --panel: #1c1f27;
   --panel-2: #252935;
   --line: #343a48;
+  --line-strong: #788090; /* edges of fields, switches and sliders: 3:1 on every panel (WCAG 1.4.11) */
   --text: #e6e9ef;
   --muted: #a7b0c0; /* AA on every panel (>= 6.5:1); BITV 2.0 / WCAG 2.1 */
   --accent: #86a9ff; /* azure: accent TEXT/icons on dark (~7:1 on panels) */
@@ -93,9 +96,11 @@
   --link: #8ab4f8;
   --warn: #e0a458;
   --warn-bg: #332812; /* warm amber tint behind a warning card, dark surface (~6.6:1) */
+  --warn-solid: #e0a458; /* FILLED amber under black text */
   --success: #4ade80; /* AA on every panel (dark, ~10:1) */
   --success-bg: #142615; /* muted green tint behind a success card, dark surface */
   --danger: #f87171;
+  --danger-solid: #b04a4a; /* FILLED red under white text; --danger itself is only 2.8:1 there */
   --code-bg: #101218;
   --overlay: rgba(20, 22, 28, 0.72);
   --viewer-bg: #0e1016; /* deep slate, darker than the chrome to frame the model */
@@ -144,6 +149,7 @@
   --panel: #ffffff;
   --panel-2: #e5e9f0;
   --line: #cfd6e1;
+  --line-strong: #727b88;
   --text: #1a1d24;
   --muted: #545d6c; /* AA on every panel (>= 5.4:1) */
   --accent: #1d4ed8; /* deep blue: AA as text on white (~6.7:1 on panel) */
@@ -153,9 +159,11 @@
   --link: #1558c0;
   --warn: #9a5512;
   --warn-bg: #fff8e9; /* warm amber tint behind a warning card */
+  --warn-solid: #b87a35; /* FILLED amber under black text; --warn itself is only 3.7:1 there */
   --success: #1f7a3d; /* AA as text on white (~5.1:1) */
   --success-bg: #eaf6ee; /* muted green tint behind a success card */
   --danger: #c0341d;
+  --danger-solid: #c0341d;
   --code-bg: #e8ecf3;
   --overlay: rgba(245, 247, 250, 0.72);
   --viewer-bg: #dde2ea; /* soft cool grey, not a glaring white */
@@ -328,6 +336,9 @@ button:disabled { cursor: default; }
   flex-shrink: 0;
   overflow: hidden;
   min-width: 0;
+  /* The width is in rem, so large default text would otherwise let it take
+     the whole window. */
+  max-width: 75vw;
   /* Keep panel content clear of a notch/camera island on the docked edge
      (landscape on notched phones); the panel surface still fills behind it. */
   padding-left: env(safe-area-inset-left, 0px);
@@ -827,6 +838,13 @@ button:disabled { cursor: default; }
    reserved here as scroll margin. */
 [data-section] {
   scroll-margin-top: calc(var(--failure-banner-h, 0px) + 0.5rem);
+}
+
+/* Tabbing backwards scrolls a control only to the port's edge, which is under
+   the pinned header (WCAG 2.4.11). On the controls rather than as the port's
+   scroll-padding, which would also push down a section jumped to above. */
+.param :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: calc(var(--failure-banner-h, 0px) + 3.25rem) 0.75rem;
 }
 
 .param-group > summary {

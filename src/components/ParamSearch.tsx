@@ -40,7 +40,7 @@ export function ParamSearch({ value, onChange, onClear, onFocus, onBlur, compact
         compact
           ? // A 44px touch target: the toolbar's whole height budget now that
             // this is the only control on it.
-            "h-11 min-w-0 rounded-(--radius-sm) border bg-muted px-[0.6rem]"
+            "h-11 min-w-0 rounded-(--radius-sm) border border-input bg-muted px-[0.6rem]"
           : "shrink-0 border-b px-[0.6rem] py-[0.35rem]",
         className
       )}
