@@ -515,6 +515,7 @@ export const AppShell = memo(function AppShell({
   // mobile pills for attention too, that suppression applies there as well,
   // which is what finally makes the two mobile signals one.
   const hasStatusPill = readiness === "failed" || readiness === "attention";
+  const sheetHintUp = isMobile && showSheetHint && sheetDetent === "peek" && sheetHintArmed;
   // At the sheet's Full detent the whole floating chrome — including the dock
   // and its StatusStrip — is hidden (see the `data-sheet-detent` doc above),
   // so "attention" or "failed" would otherwise have no visible indication at
@@ -656,6 +657,9 @@ export const AppShell = memo(function AppShell({
 
       {/* At the shell root, not in the bell: see NoticeAnnouncer's own doc. */}
       <NoticeAnnouncer count={diagnostics.length} />
+      <span className="sr-only" role="status" aria-live="polite">
+        {sheetHintUp ? t("hint.sheetSwipeUp") : ""}
+      </span>
       <RenderStatusAnnouncer rendering={rendering} ready={ready} result={result} stale={stalePreview} />
 
       {/* Only the active layout mounts (M7): desktop and mobile used to both
@@ -834,8 +838,8 @@ export const AppShell = memo(function AppShell({
               nudge towards (sheetHintArmed: otherwise it fades behind the boot
               overlay or the welcome popup) and while the sheet is still at peek
               (raising it dismisses the hint), riding immediately above the sheet's top
-              edge. Actionable (not aria-hidden), see SheetSwipeHint. */}
-          {showSheetHint && sheetDetent === "peek" && sheetHintArmed && (
+              edge. Announced separately, see SheetSwipeHint. */}
+          {sheetHintUp && (
             <SheetSwipeHint onDismiss={dismissSheetHint} />
           )}
         </main>

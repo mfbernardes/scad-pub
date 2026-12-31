@@ -18,10 +18,11 @@
 // the two together: a longer timeout here would only move that boundary, not
 // remove it.
 //
-// Unlike the decorative ViewerGestureHint (aria-hidden: orbit gestures are
-// redundant for assistive tech), this hint is ACTIONABLE: it teaches an AT user
-// that a settings sheet exists and can be opened. So it stays in the a11y tree
-// as a role="status" live region carrying a plain-text, accessible label.
+// Unlike the decorative ViewerGestureHint, this hint is ACTIONABLE: it teaches
+// an AT user that a settings sheet exists and can be opened. AppShell therefore
+// announces the same text from a live region at the shell root, and the chip
+// itself is only the visual: mounted inside <main>, it goes unheard whenever a
+// dialog (the design picker, on a first visit) has hidden <main> from AT.
 import { useEffect } from "react";
 import { t } from "../lib/i18n";
 import { useLocale } from "../lib/localeStore";
@@ -51,7 +52,7 @@ export function SheetSwipeHint({ onDismiss }: { onDismiss: () => void }) {
 
   return (
     <div
-      role="status"
+      aria-hidden="true"
       className="sheet-hint pointer-events-none whitespace-nowrap rounded-(--radius-sm) border border-(color:--glass-border) bg-(--glass-bg) px-3 py-[0.4rem] text-[0.78rem] text-muted-foreground shadow-(--elevation) transition-opacity duration-300 motion-reduce:transition-none"
     >
       {t("hint.sheetSwipeUp")}

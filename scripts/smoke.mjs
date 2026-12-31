@@ -1806,11 +1806,11 @@ async function checkFirstVisitSheetPolicy({ browser, base, check, schema }) {
       const hint = page.locator(".sheet-hint");
       await hint.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
       check((await hint.count()) === 1, "short portrait first-visit peek shows the swipe-up nudge");
-      // Actionable (not aria-hidden): it must expose an accessible name via its
-      // role="status" live region, not be hidden from assistive tech.
+      // Actionable, so assistive tech must hear it too, even while a closing
+      // dialog still hides <main>.
       check(
         (await page.getByRole("status").filter({ hasText: /settings/i }).count()) >= 1,
-        "the swipe-up nudge has an accessible name (role=status, not aria-hidden)"
+        "the swipe-up nudge is announced (role=status, not aria-hidden)"
       );
       // …and it must be VISIBLE, not only mounted: the nudge shares its
       // over-sheet slot with the export dock, which outranks it (z-10 vs z-9)
