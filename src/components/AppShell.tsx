@@ -602,13 +602,21 @@ export const AppShell = memo(function AppShell({
     view,
     onSelectView: handleSelectView,
   };
+  // The console's own Close and scrim unmount with it. Moving focus first hands
+  // it to the bell, which is what reopens the console (WCAG 2.4.3).
+  const dismissOutput = () => {
+    shellRef.current
+      ?.querySelector<HTMLElement>(".command-bar__output, .mobile-top-bar__output")
+      ?.focus();
+    closeOutput();
+  };
   const outputProps = {
     log,
     diagnostics,
     badges,
     metrics: renderMetrics,
     open: outputOpen,
-    onClose: closeOutput,
+    onClose: dismissOutput,
     tab,
     onTabChange: setTab,
     failure,
@@ -788,7 +796,7 @@ export const AppShell = memo(function AppShell({
             <button
               type="button"
               className="output-console__scrim absolute inset-x-0 top-0 bottom-[calc(var(--safe-area-bottom)+var(--mobile-peek-height))] z-[31] bg-black/40"
-              onClick={closeOutput}
+              onClick={dismissOutput}
               aria-label={t("console.close")}
             />
           )}

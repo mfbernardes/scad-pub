@@ -47,7 +47,7 @@ function inline(text: string, key: string): ReactNode[] {
       // Unsafe protocol (e.g. javascript:) -> render the label as plain text.
       if (!href) return <span key={k}>{link[1]}</span>;
       return (
-        <a key={k} className="text-link" href={href} target="_blank" rel="noopener noreferrer">
+        <a key={k} className="text-link underline" href={href} target="_blank" rel="noopener noreferrer">
           {link[1]}
         </a>
       );

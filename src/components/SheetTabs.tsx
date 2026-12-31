@@ -162,7 +162,10 @@ export function SheetTabs({
           />
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* At peek this content is clipped by the sheet's frame, so focus landing
+          here would be invisible (WCAG 2.4.7). `onActivate` is a no-op above
+          peek. */}
+      <div className="flex min-h-0 flex-1 flex-col" onFocusCapture={onActivate}>
         <TabsContent value="params" className="mt-0 flex min-h-0 flex-1 flex-col">
           <PresetDiffBar
             design={design}

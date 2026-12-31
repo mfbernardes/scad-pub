@@ -39,7 +39,7 @@ export function LicensesModal({
       <p className={MODAL_INTRO}>
         {t("licenses.intro")}
       </p>
-      <div className={`${MODAL_BODY} [&_a]:text-link`}>
+      <div className={`${MODAL_BODY} [&_a]:text-link [&_a]:underline`}>
         {all.map((l, i) => {
           const nameHref = safeUrl(l.url);
           const licenseHref = safeUrl(l.licenseUrl);

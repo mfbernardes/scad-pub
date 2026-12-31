@@ -23,6 +23,7 @@
 import type { LocalizedDesign } from "../openscad/types";
 import type { Values } from "../lib/presets";
 import { useAppActions } from "../lib/appActions";
+import { keepFocus } from "../lib/returnFocus";
 import { ResetButton } from "./ResetButton";
 import { RotateCcw as ResetIcon } from "lucide-react";
 import { t, tn } from "../lib/i18n";
@@ -69,7 +70,10 @@ export function PresetDiffBar({ design, values, presetBaseline, presetName, chan
         <button
           type="button"
           className={actionBtnClass}
-          onClick={() => applyPreset(presetBaseline)}
+          onClick={(e) => {
+            keepFocus(e.currentTarget);
+            applyPreset(presetBaseline);
+          }}
           aria-label={revertTo}
           title={revertTo}
         >

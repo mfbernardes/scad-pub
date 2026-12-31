@@ -132,6 +132,15 @@ export function ParamPanel({
   });
   // Ref onto the form's imperative handle so the section navigator can jump.
   const formRef = useRef<ParamFormHandle>(null);
+  // Collapsing swaps the panel for its rail and back, unmounting the button
+  // just pressed: hand focus to its counterpart (WCAG 2.4.3).
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const prevOpenRef = useRef(open);
+  useEffect(() => {
+    if (prevOpenRef.current === open) return;
+    prevOpenRef.current = open;
+    toggleRef.current?.focus();
+  }, [open]);
   // The navigator's section list: derived from the SAME visible-groups filter
   // the form renders (same debounced search + showAdvanced + values), so it
   // narrows in lockstep and a section that filters out drops from the menu too.
@@ -225,6 +234,7 @@ export function ParamPanel({
       // it was and the "skip" appears to do nothing.
       <div className={`param-panel-rail ${side}`} id="params" tabIndex={-1}>
         <button
+          ref={toggleRef}
           className="param-panel-open-btn font-display"
           onClick={() => setOpen(true)}
           aria-label={t("settings.openPanel", { label: parametersLabel })}
@@ -284,6 +294,7 @@ export function ParamPanel({
             <TabsTrigger value="params" className={panelTabClass}>{parametersLabel}</TabsTrigger>
           </TabsList>
           <IconButton
+            ref={toggleRef}
             className="mr-1 self-center"
             label={t("panel.collapse")}
             title={t("panel.collapseTitle")}

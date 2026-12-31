@@ -135,6 +135,9 @@ async function checkWelcomePopup({ page, check, schema, lx }) {
     const footnote = lx(schema.popup.footnote);
     const popup = page.getByRole("dialog", { name: header });
     check((await popup.count()) > 0, "welcome popup shown on load");
+    // Here, not in checkAxe: by then the popup has been dismissed.
+    await injectAxe(page);
+    await checkAxeNow(page, check, "welcome popup");
     if (/\]\(/.test(body ?? "")) {
       check((await popup.getByRole("link").count()) > 0, "popup body renders its link");
     }
@@ -501,45 +504,48 @@ async function injectAxe(page) {
   await page.evaluate(source);
 }
 
+// Every serious/critical WCAG 2.1 AA violation on the page as it stands.
+async function checkAxeNow(page, check, where) {
+  await settleAnimations(page);
+  const { violations } = await page.evaluate(async () =>
+    window.axe.run(document, {
+      resultTypes: ["violations"],
+      runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
+    })
+  );
+  const serious = violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  for (const v of serious)
+    console.log(`  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s)) -> ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`);
+  check(serious.length === 0, `axe (${where}): ${serious.length} serious/critical violation(s)`);
+}
+
+// axe's color-contrast check reads *computed* colours. Several controls (the
+// tab chips especially) carry `transition-[color,box-shadow]`, and a theme
+// swap animates every colour token, so sampling an element mid-transition
+// yields an intermediate colour and a spurious contrast violation. A fixed
+// wait was flaky (the transition outlasts a short sleep on slower CI); wait
+// for all running CSS transitions/animations to actually settle instead.
+async function settleAnimations(page) {
+  await page.waitForTimeout(50); // let a newly started transition register first
+  await page
+    .waitForFunction(
+      () => document.getAnimations().every((a) => a.playState !== "running"),
+      null,
+      { timeout: 3000 }
+    )
+    .catch(() => {});
+}
+
 async function checkAxe({ page, check }) {
   console.log("=== accessibility (axe-core) ===");
   await injectAxe(page); // see injectAxe for why not addScriptTag
-  // axe's color-contrast check reads *computed* colours. Several controls (the
-  // tab chips especially) carry `transition-[color,box-shadow]`, and a theme
-  // swap animates every colour token, so sampling an element mid-transition
-  // yields an intermediate colour and a spurious contrast violation. A fixed
-  // wait was flaky (the transition outlasts a short sleep on slower CI); wait
-  // for all running CSS transitions/animations to actually settle instead.
-  const settle = async () => {
-    await page.waitForTimeout(50); // let a newly started transition register first
-    await page
-      .waitForFunction(
-        () => document.getAnimations().every((a) => a.playState !== "running"),
-        null,
-        { timeout: 3000 }
-      )
-      .catch(() => {});
-  };
   // Palettes are per-theme (and config-overridable per theme), so a contrast
   // regression can hide in whichever theme a single sweep doesn't visit: run
   // the AA sweep in the current theme, then toggle and sweep the other. The
   // second toggle also returns the app to the theme it started the section in.
   for (let pass = 0; pass < 2; pass++) {
     const theme = await page.getAttribute("html", "data-theme");
-    await settle();
-    const axeRes = await page.evaluate(async () =>
-      // WCAG 2.1 AA tags; report only violations.
-      window.axe.run(document, {
-        resultTypes: ["violations"],
-        runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"],
-      })
-    );
-    const serious = axeRes.violations.filter((v) =>
-      ["serious", "critical"].includes(v.impact)
-    );
-    for (const v of serious)
-      console.log(`  [${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} node(s)) -> ${v.nodes.map((n) => n.target.join(" ")).join("; ")}`);
-    check(serious.length === 0, `axe (${theme}): ${serious.length} serious/critical violation(s)`);
+    await checkAxeNow(page, check, theme);
     if (pass === 0) {
       await page.locator('.command-bar__right button[aria-label^="Switch to"]').first().click();
     }
@@ -2474,6 +2480,268 @@ async function checkSheetFocusTrap({ browser, base, check }) {
   }
 }
 
+// The name of whatever holds focus, for a message as much as for a comparison.
+const focusedName = (page) =>
+  page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body) return "<body>";
+    return el.getAttribute("aria-label") || (el.textContent || "").trim().slice(0, 40) || el.tagName;
+  });
+
+// Focus dropping to <body> restarts the next Tab at the top of the document
+// (WCAG 2.4.3), and axe cannot see it. Each case removes the focused control:
+// a dialog closing, the console closing, the panel collapsing, a preset row or
+// a drift marker going away.
+async function checkFocusReturn({ browser, base, check, uiText, presetsTabName, paramsTabName }) {
+  console.log("=== focus survives the focused control going away (desktop) ===");
+  const context = await browser.newContext({ ...PINNED_LOCALE, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const button = (name) => page.getByRole("button", { name, exact: true }).first();
+  const press = async (locator) => {
+    await locator.focus();
+    await page.keyboard.press("Enter");
+  };
+  // Polled: a dialog's restore is deferred past Radix's own teardown.
+  const landsOn = async (ok, message) => {
+    let name;
+    for (let i = 0; i < 20; i++) {
+      name = await focusedName(page);
+      if (ok(name)) break;
+      await page.waitForTimeout(50);
+    }
+    check(ok(name), `${message} (landed on "${name}")`);
+  };
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+    await injectAxe(page);
+
+    for (const label of [uiText("bar.help"), uiText("bar.licenses")]) {
+      for (const route of ["Escape", "its close button"]) {
+        await press(button(label));
+        await openDialog(page);
+        if (route === "Escape") {
+          await checkAxeNow(page, check, `"${label}" dialog`);
+          await page.keyboard.press("Escape");
+        } else {
+          await press(page.locator('[data-slot="dialog-close"]').first());
+        }
+        await waitDialogClosed(page);
+        await landsOn((n) => n === label, `closing "${label}" with ${route} returns focus to its button`);
+      }
+    }
+
+    const bell = page.locator(".command-bar__output");
+    if (!(await page.locator(".output-console").count())) await bell.click();
+    await press(page.locator(".output-console__close"));
+    check(
+      await bell.evaluate((el) => el === document.activeElement),
+      "closing the console hands focus to the bell"
+    );
+
+    await press(button(uiText("panel.collapse")));
+    check(
+      await page.locator(".param-panel-open-btn").evaluate((el) => el === document.activeElement),
+      "collapsing the panel focuses the button that reopens it"
+    );
+    await page.keyboard.press("Enter");
+    await landsOn((n) => n === uiText("panel.collapse"), "reopening it focuses the collapse button");
+
+    await page.getByRole("tab", { name: presetsTabName }).click();
+    await page.locator('[name="preset-name"]').fill("Focus check");
+    await page.keyboard.press("Enter");
+    const deleteButton = button(uiText("presets.deleteAria").replace("{name}", "Focus check"));
+    for (const [i, choice] of ["cancel", "deleteLabel"].entries()) {
+      await press(deleteButton);
+      const dialog = page.getByRole("alertdialog");
+      await dialog.waitFor({ state: "visible", timeout: 3000 });
+      await press(dialog.getByRole("button", { name: uiText(`presets.${choice}`), exact: true }));
+      await dialog.waitFor({ state: "detached", timeout: 3000 });
+      if (i === 0) await landsOn((n) => /Focus check/.test(n), "cancelling a preset delete returns to its button");
+      else await landsOn((n) => n !== "<body>", "deleting a preset keeps focus in the panel");
+    }
+
+    await page.getByRole("tab", { name: paramsTabName }).click();
+    const number = page.locator('.param input[type="number"]').first();
+    if (await number.count()) {
+      const was = await number.inputValue();
+      const drift = async () => {
+        await number.fill(String(Number(was) + 1));
+        await number.press("Enter");
+      };
+      await drift();
+      await press(page.locator(".param-drift-revert").first());
+      await landsOn((n) => n !== "<body>", "reverting a setting moves focus to its control");
+      check((await number.inputValue()) === was, "and the revert itself still applies");
+      await drift();
+      await press(button(uiText("reset.label")));
+      const dialog = page.getByRole("alertdialog");
+      await dialog.waitFor({ state: "visible", timeout: 3000 });
+      await press(dialog.getByRole("button", { name: uiText("presetDiff.reset"), exact: true }));
+      await dialog.waitFor({ state: "detached", timeout: 3000 });
+      await landsOn((n) => n !== "<body>", "resetting to defaults keeps focus in the panel");
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+// Two mobile-only routes. A dialog opened from the "⋮" menu is opened by a row
+// that unmounts with the menu; and at peek the sheet's content is clipped, so
+// focus entering it has to raise the sheet (WCAG 2.4.7).
+async function checkMobileFocus({ browser, base, check, uiText }) {
+  console.log("=== focus stays visible (mobile) ===");
+  const context = await browser.newContext({
+    ...PINNED_LOCALE,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+    const menu = page.getByRole("button", { name: uiText("bar.moreActions"), exact: true });
+    // Twice: on the first open a cold lazy chunk hides the bug.
+    for (const round of [1, 2]) {
+      await menu.click();
+      await page
+        .locator("[data-radix-popper-content-wrapper]")
+        .getByText(uiText("bar.help"), { exact: true })
+        .click();
+      // By slot, not role: the menu's own popover is a role="dialog" too.
+      const help = page.locator('[data-slot="dialog-content"]');
+      await help.waitFor({ state: "visible", timeout: 3000 });
+      await settleAnimations(page);
+      await page.keyboard.press("Escape");
+      await help.waitFor({ state: "detached", timeout: 3000 });
+      await page.waitForTimeout(150);
+      const landed = await focusedName(page);
+      check(landed === uiText("bar.moreActions"), `closing Help returns focus to "⋮" (round ${round}: "${landed}")`);
+    }
+
+    const detent = () => page.locator(".app-shell__mobile").getAttribute("data-sheet-detent");
+    const handle = page.locator(".sheet-handle");
+    await handle.focus();
+    for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
+    await settleAnimations(page);
+    if (!check((await detent()) === "peek", "the sheet is collapsed to peek")) return;
+    await page.keyboard.press("Tab"); // the tab row, visible at peek
+    check((await detent()) === "peek", "focusing the tab row leaves the sheet collapsed");
+    await page.keyboard.press("Tab");
+    await settleAnimations(page);
+    check((await detent()) === "half", "focus entering the content raises the sheet");
+  } finally {
+    await context.close();
+  }
+}
+
+// WCAG 1.4.11's 3:1 for the focus ring, against the surface beside it. The
+// colours go through a canvas because computed values come back as oklab().
+async function checkFocusRingContrast({ browser, base, check, uiText }) {
+  console.log("=== focus ring contrast ===");
+  for (const colorScheme of ["light", "dark"]) {
+    const context = await browser.newContext({
+      ...PINNED_LOCALE,
+      viewport: { width: 1280, height: 900 },
+      colorScheme,
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(base, { waitUntil: "load" });
+      await dismissWelcomePopup(page);
+      await page.keyboard.press("Tab"); // keyboard modality, so :focus-visible matches
+      await page.getByRole("button", { name: uiText("bar.help"), exact: true }).focus();
+      await settleAnimations(page);
+      const ratio = await page.evaluate(() => {
+        const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+        const luminance = (...layers) => {
+          for (const c of layers) {
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+          }
+          const [r, g, b] = [...ctx.getImageData(0, 0, 1, 1).data].map((v) => {
+            const x = v / 255;
+            return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const el = document.activeElement;
+        const ring = getComputedStyle(el)
+          .boxShadow.split(/,(?![^(]*\))/)
+          .map((s) => s.trim())
+          .find((s) => / 0px 0px 0px [1-9][\d.]*px/.test(s));
+        if (!ring) return 0;
+        let surface = el.parentElement;
+        while (surface.parentElement && /, 0\)$|transparent/.test(getComputedStyle(surface).backgroundColor))
+          surface = surface.parentElement;
+        const bg = getComputedStyle(surface).backgroundColor;
+        const a = luminance(bg);
+        const b = luminance(bg, ring.replace(/ 0px 0px 0px .*$/, ""));
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      });
+      check(ratio >= 3, `${colorScheme}: the focus ring is ${ratio.toFixed(2)}:1 against its surface (needs 3:1)`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+// Windows High Contrast drops box-shadow and author backgrounds, which is what
+// rings, selected tabs and switches are drawn with.
+async function checkForcedColors({ browser, base, check, paramsTabName }) {
+  console.log("=== forced colors (Windows High Contrast) ===");
+  const context = await browser.newContext({
+    ...PINNED_LOCALE,
+    viewport: { width: 1280, height: 900 },
+    forcedColors: "active",
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(base, { waitUntil: "load" });
+    await dismissWelcomePopup(page);
+    await page.getByRole("tab", { name: paramsTabName }).click();
+    await page.locator("#main-content").focus();
+    const seen = new Set();
+    const bare = new Set();
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press("Tab");
+      const stop = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const { outlineStyle, outlineWidth } = getComputedStyle(el);
+        return {
+          name: (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 30),
+          outlined: outlineStyle !== "none" && parseFloat(outlineWidth) > 0,
+        };
+      });
+      if (!stop) continue;
+      seen.add(stop.name);
+      if (!stop.outlined) bare.add(stop.name);
+    }
+    check(seen.size > 5, `tabbed through ${seen.size} controls`);
+    check(bare.size === 0, `every one shows a focus outline${bare.size ? `; missing on: ${[...bare].join(", ")}` : ""}`);
+
+    await settleAnimations(page);
+    const paint = await page.evaluate(() => {
+      const bg = (sel) => {
+        const el = document.querySelector(sel);
+        return el && getComputedStyle(el).backgroundColor;
+      };
+      return {
+        selected: bg('.param-panel [role="tab"][aria-selected="true"]'),
+        other: bg('.param-panel [role="tab"][aria-selected="false"]'),
+        track: bg('[data-slot="switch"]'),
+        thumb: bg('[data-slot="switch-thumb"]'),
+      };
+    });
+    check(paint.selected !== paint.other, `the selected tab is painted differently (${paint.selected} vs ${paint.other})`);
+    check(paint.track !== paint.thumb, `a switch's thumb stands out from its track (${paint.thumb} on ${paint.track})`);
+  } finally {
+    await context.close();
+  }
+}
+
 // SHARED_PAGE_CHECKS all drive the ONE page main() opens, in this order, and
 // each inherits whatever the last left behind: a theme, an imported file, the
 // selected design, an open console. That is deliberate — re-establishing the
@@ -2527,6 +2795,10 @@ const OWN_CONTEXT_CHECKS = [
   checkNothingOffscreen,
   checkSheetFocusTrap,
   checkDialogFocusEntry,
+  checkFocusReturn,
+  checkMobileFocus,
+  checkFocusRingContrast,
+  checkForcedColors,
   checkGermanLocale,
 ];
 
@@ -2631,6 +2903,7 @@ async function main() {
       presetsTabName,
       paramsTabName,
       labels,
+      uiText,
       lx,
       enabledTags,
     };

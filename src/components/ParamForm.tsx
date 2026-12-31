@@ -16,6 +16,8 @@ import { clampNumber, committedNumber, finiteDraft, typedCommitValue } from "../
 import { familyOf, normalizeFamily, type InstalledFont } from "../lib/fonts";
 import { fontFallback } from "../lib/fontFallback";
 import { nearestScrollParent } from "../lib/scrollParent";
+import { isCoarsePointer } from "../lib/pointer";
+import { keepFocus } from "../lib/returnFocus";
 import { t } from "../lib/i18n";
 import { useLocale } from "../lib/localeStore";
 import { EssentialsToggle } from "./EssentialsToggle";
@@ -882,7 +884,14 @@ function ParamDrift({
         className="param-drift-revert -m-[6px] inline-flex shrink-0 cursor-pointer items-center rounded-[4px] border-none bg-transparent p-[6px] pointer-coarse:-m-[16px] pointer-coarse:p-[16px] leading-[0] text-muted-foreground hover:text-brand focus-visible:text-brand focus-visible:outline-offset-1"
         aria-label={t("paramForm.revertAria", { label, target })}
         title={t("paramForm.revertTitle", { target })}
-        onClick={() => revertToBaseline(param, baseline, onChange)}
+        onClick={(e) => {
+          const control = e.currentTarget
+            .closest("[data-param]")
+            ?.querySelector<HTMLElement>("input, button:not(.param-help__trigger), [role=slider]");
+          // Focusing a text field on touch would raise the software keyboard.
+          keepFocus(e.currentTarget, isCoarsePointer() ? null : control);
+          revertToBaseline(param, baseline, onChange);
+        }}
       >
         <RevertIcon size={12} aria-hidden="true" />
       </button>
