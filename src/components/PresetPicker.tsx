@@ -360,7 +360,7 @@ export function PresetPicker({
             target floor the dock buttons and sheet tabs share; `ml-auto` pins
             it to the end when there is no save field to push it there. */}
         <PopoverTrigger
-          className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-(--radius-sm) border-none bg-transparent text-muted-foreground outline-none transition-[color,box-shadow] hover:text-brand focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:text-brand"
+          className="ml-auto inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-(--radius-sm) border-none bg-transparent text-muted-foreground outline-none transition-[color,box-shadow] hover:text-brand focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:text-brand"
           aria-label={t("presets.manage")}
           title={t("presets.manage")}
         >

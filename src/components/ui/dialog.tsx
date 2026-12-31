@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/lib/localeStore";
+import { ReturnFocus } from "@/lib/returnFocus";
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -63,6 +64,7 @@ function DialogContent({
           )}
           {...props}
         >
+          <ReturnFocus />
           {children}
           {showCloseButton && (
             <DialogPrimitive.Close
