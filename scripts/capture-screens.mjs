@@ -180,8 +180,8 @@ async function captureViewport(context, base, kind, theme) {
   // the mobile top bar and the desktop CommandBar.
   const outputSel =
     kind === "mobile"
-      ? '.mobile-top-bar__output[aria-label^="Open Messages"]'
-      : '.command-bar__output[aria-label^="Open Messages"]';
+      ? '.mobile-top-bar__output[aria-pressed="false"]'
+      : '.command-bar__output[aria-pressed="false"]';
   const consoleName = kind === "mobile" ? "08-output-console" : "05-output-console";
   await page.locator(outputSel).click().catch(() => {});
   await page.waitForSelector(".output-console", { timeout: 5000 }).catch(() => {});

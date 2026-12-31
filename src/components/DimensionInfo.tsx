@@ -91,8 +91,9 @@ export function DimensionInfo({
       // it instead of being swallowed.
       className={cn(
         "dimension-info pointer-events-none m-0 flex flex-col gap-[0.15rem] overflow-y-auto overscroll-contain rounded-(--radius-sm) border border-(color:--glass-border) bg-(--glass-bg) px-[0.55rem] py-[0.35rem] text-[0.8rem] text-muted-foreground shadow-(--elevation) [scrollbar-width:thin]",
-        // Preview out of date: dim + italic so a stale figure never reads as current.
-        stale && "italic opacity-55"
+        // Preview out of date: italic, muted and dashed, so a stale figure never
+        // reads as current. Not faded: opacity took the text under 4.5:1.
+        stale && "border-dashed border-muted-foreground italic [&_*]:text-muted-foreground"
       )}
       aria-label={t("dimensionInfo.aria")}
     >

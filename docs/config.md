@@ -441,9 +441,10 @@ The full set of tokens (defined in [`src/index.css`](../src/index.css)):
   --accent: #86a9ff;
   --accent-solid: #2f55ff;
   --on-accent: #ffffff;
-  /* --bg, --panel, --panel-2, --line, --text, --muted, --focus, --link, --warn,
-     --warn-bg, --success, --success-bg, --code-bg, --overlay, --glass-bg,
-     --glass-border, --elevation, --radius, --radius-sm,
+  /* --bg, --panel, --panel-2, --line, --line-strong, --text, --muted, --focus,
+     --link, --warn, --warn-bg, --warn-solid, --success, --success-bg, --danger,
+     --danger-solid, --code-bg, --overlay, --glass-bg, --glass-border,
+     --elevation, --radius, --radius-sm,
      --viewer-bg/-grid/-grid-2, --viewer-model/-dim */
 }
 :root[data-theme="light"] {
@@ -456,7 +457,8 @@ The full set of tokens (defined in [`src/index.css`](../src/index.css)):
 | Token | Controls |
 | ------- | ---------- |
 | `--bg` / `--panel` / `--panel-2` | app, panel, and inset backgrounds |
-| `--line` | borders and dividers |
+| `--line` | decorative borders and dividers |
+| `--line-strong` | edges of fields, checkboxes, sliders and switched-off switches; needs 3:1 against `--panel` (WCAG 1.4.11) |
 | `--text` / `--muted` | primary and secondary text |
 | `--accent` | accent text/icons: group headers, carets, notice icon, spinner |
 | `--accent-solid` | filled accent surfaces: primary button, badges |
@@ -465,8 +467,11 @@ The full set of tokens (defined in [`src/index.css`](../src/index.css)):
 | `--link` | hyperlinks |
 | `--warn` | warning text/icons |
 | `--warn-bg` | tint behind a warning card |
+| `--warn-solid` | filled warning badges, under black text |
 | `--success` | success text/icons |
 | `--success-bg` | tint behind a success card |
+| `--danger` | error text and icons |
+| `--danger-solid` | filled destructive buttons and badges, under white text |
 | `--code-bg` | code and log backgrounds (output console, inline code) |
 | `--overlay` | modal/dialog scrim backdrop |
 | `--glass-bg` / `--glass-border` | translucent “glass” surfaces: command bar, sheets, viewer HUD |
@@ -477,7 +482,7 @@ The full set of tokens (defined in [`src/index.css`](../src/index.css)):
 | `--viewer-model` | rendered model material colour |
 | `--viewer-dim` | dimension-overlay colour: the W x D x H measurement lines/labels the viewer’s measure tool draws (seeded by [`viewer.controls.measure`](#viewer-viewer)) |
 
-`--accent` and `--accent-solid` are separate tokens because the same colour rarely passes WCAG AA both as small text on `--panel` and as a filled button background.
+`--accent` and `--accent-solid` are separate tokens because the same colour rarely passes WCAG AA both as small text on `--panel` and as a filled button background. `--warn`/`--warn-solid` and `--danger`/`--danger-solid` are split for the same reason: override both halves together.
 
 After changing colours, regenerate baselines and re-verify contrast:
 

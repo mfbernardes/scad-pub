@@ -31,6 +31,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger, chipTabTrigger } from "./ui/t
 import { cn } from "../lib/utils";
 import {
   Menu as MenuIcon,
+  MoveHorizontal as WidthIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
 } from "lucide-react";
@@ -40,9 +41,15 @@ const panelTabClass = cn(chipTabTrigger, "flex-1");
 const PANEL_WIDTH_KEY = ns("panel.width");
 const PANEL_OPEN_KEY = ns("panel.open");
 
+// Widths are in px at a 16px root and applied in rem, so the panel grows with
+// the browser's default text size instead of clipping it (WCAG 1.4.4).
 const MIN_WIDTH = 280;
 const MAX_WIDTH = 600;
 const DEFAULT_WIDTH = 360;
+const WIDTH_STEPS = [MIN_WIDTH, DEFAULT_WIDTH, 480, MAX_WIDTH];
+
+const toRem = (w: number) => `${w / 16}rem`;
+const rootScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
 
 interface Props {
   design: LocalizedDesign;
@@ -175,7 +182,7 @@ export function ParamPanel({
   // value whenever the pointer returned to its starting width, because setWidth
   // then matches state and React skips the render that would have fixed it.
   const applyWidth = useCallback((w: number) => {
-    if (panelRef.current) panelRef.current.style.width = `${w}px`;
+    if (panelRef.current) panelRef.current.style.width = toRem(w);
     handleRef.current?.setAttribute("aria-valuenow", String(Math.round(w)));
   }, []);
   const { schedule: scheduleWidth, cancel: cancelWidthFrame } =
@@ -193,9 +200,10 @@ export function ParamPanel({
 
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     if (!dragging.current) return;
-    const delta = panelSideRef.current === "left"
+    const moved = panelSideRef.current === "left"
       ? e.clientX - startX.current
       : startX.current - e.clientX;
+    const delta = moved / rootScale();
     const next = Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, startW.current + delta));
     liveWidthRef.current = next;
     scheduleWidth(next);
@@ -250,7 +258,7 @@ export function ParamPanel({
     <aside
       ref={panelRef}
       className={`param-panel ${side}`}
-      style={{ width }}
+      style={{ width: toRem(width) }}
       id="params"
       tabIndex={-1}
       aria-label={parametersLabel}
@@ -353,7 +361,16 @@ export function ParamPanel({
       <PanelFooter
         autoRender={autoRender}
         className="flex shrink-0 items-center gap-2 border-t px-3 py-[0.4rem]"
-      />
+      >
+        {/* The single-click alternative to dragging the edge (WCAG 2.5.7). */}
+        <IconButton
+          className="param-panel__cycle-width ml-auto"
+          label={t("panel.cycleWidth")}
+          onClick={() => setWidth((w) => WIDTH_STEPS.find((s) => s > w) ?? MIN_WIDTH)}
+        >
+          <WidthIcon size={16} />
+        </IconButton>
+      </PanelFooter>
     </aside>
   );
 }

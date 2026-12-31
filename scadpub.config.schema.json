@@ -480,6 +480,12 @@
                 "null"
               ]
             },
+            "line-strong": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "text": {
               "type": [
                 "string",
@@ -534,6 +540,12 @@
                 "null"
               ]
             },
+            "warn-solid": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "success": {
               "type": [
                 "string",
@@ -541,6 +553,18 @@
               ]
             },
             "success-bg": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "danger": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "danger-solid": {
               "type": [
                 "string",
                 "null"
@@ -663,6 +687,12 @@
                 "null"
               ]
             },
+            "line-strong": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "text": {
               "type": [
                 "string",
@@ -717,6 +747,12 @@
                 "null"
               ]
             },
+            "warn-solid": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "success": {
               "type": [
                 "string",
@@ -724,6 +760,18 @@
               ]
             },
             "success-bg": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "danger": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "danger-solid": {
               "type": [
                 "string",
                 "null"

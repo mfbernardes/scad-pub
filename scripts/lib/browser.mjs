@@ -70,9 +70,7 @@ export function launchChromium(options = {}) {
 }
 
 /** The render-status live region ("Render status: 123 ms" / "… (cached)" /
- *  "… Failed (exit N)") rides on the Output bell via the sr-only
- *  `.render-status` hook. Both layouts render the bell (the inactive one is
- *  CSS-hidden but still in the DOM) with the same text: read the first match. */
+ *  "… Failed (exit N)"), found by its `.render-status` hook. */
 export const renderStatusText = (page) =>
   page.locator(".render-status").first().textContent();
 

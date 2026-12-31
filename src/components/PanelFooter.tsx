@@ -4,6 +4,7 @@
 // only the container class differs. Reset-to-defaults is not here: the
 // preset-diff strip (PresetDiffBar, at the top of the Parameters tab) is the
 // single restore control, see that file.
+import type { ReactNode } from "react";
 import { useAppActions } from "../lib/appActions";
 import { Switch } from "./ui/switch";
 import { Label } from "./ui/label";
@@ -13,9 +14,12 @@ import { useLocale } from "../lib/localeStore";
 export function PanelFooter({
   autoRender,
   className,
+  children,
 }: {
   autoRender: boolean;
   className: string;
+  /** Layout-specific controls after the switch. */
+  children?: ReactNode;
 }) {
   useLocale(); // subscription only: re-render this component's t() calls on a locale switch
   const { autoRenderChange } = useAppActions();
@@ -37,6 +41,7 @@ export function PanelFooter({
         />
         {t("settings.livePreview")}
       </Label>
+      {children}
     </div>
   );
 }

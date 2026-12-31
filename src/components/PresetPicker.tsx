@@ -8,7 +8,7 @@
 // `saveField`/`importButton`/`exportButton` below, so what the actions do
 // can't drift between them.
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { importError } from "../lib/importError";
 import type { Design } from "../openscad/types";
 import type { ParsedSet, Values } from "../lib/presets";
 import {
@@ -260,11 +260,11 @@ export function PresetPicker({
           : err instanceof Error
             ? err.message
             : t("presets.importInvalidReason");
-      toast.error(t("presets.importParseError", { name: file.name, reason }));
+      importError(t("presets.importParseError", { name: file.name, reason }));
       return;
     }
     if (parsed.length === 0) {
-      toast.error(t("presets.importEmpty", { name: file.name }));
+      importError(t("presets.importEmpty", { name: file.name }));
       return;
     }
     const collisions = parsed.map((s) => s.name).filter((name) => userPresets.includes(name));
@@ -337,7 +337,7 @@ export function PresetPicker({
       {saveField && (
         <div className="shrink-0 border-t px-[0.6rem] py-2">{saveField}</div>
       )}
-      <div className="flex shrink-0 items-center gap-[0.4rem] border-t px-[0.6rem] py-[0.4rem]">
+      <div className="flex shrink-0 flex-wrap items-center gap-[0.4rem] border-t px-[0.6rem] py-[0.4rem]">
         {importButton}
         {exportButton}
       </div>

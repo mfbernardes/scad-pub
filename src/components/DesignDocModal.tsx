@@ -79,13 +79,18 @@ export function DesignDocModal({
   return (
     <Modal title={t("docModal.title", { label: design.label })} onClose={onClose}>
       <div className={DOC_BODY} tabIndex={0}>
-        {current?.error ? (
-          <p className="text-[0.88rem] text-muted-foreground">{t("docModal.loadFailed")}</p>
-        ) : current?.text == null ? (
-          <p className="text-[0.88rem] text-muted-foreground">{t("docModal.loading")}</p>
-        ) : (
-          <Markdown body={current.text} />
-        )}
+        {/* The guide renders outside the live region, or all of it would be
+            read out. */}
+        <div role="status">
+          {current?.error ? (
+            <p className="text-[0.88rem] text-muted-foreground">{t("docModal.loadFailed")}</p>
+          ) : current?.text == null ? (
+            <p className="text-[0.88rem] text-muted-foreground">{t("docModal.loading")}</p>
+          ) : (
+            <p className="sr-only">{t("docModal.loaded")}</p>
+          )}
+        </div>
+        {current?.text != null && !current.error && <Markdown body={current.text} />}
       </div>
     </Modal>
   );

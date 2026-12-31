@@ -47,7 +47,7 @@ function Slider({
           control, so they read as tactile hardware, not a hairline widget. */}
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="bg-muted relative grow overflow-hidden rounded-full h-2 w-full"
+        className="bg-muted border border-input relative grow overflow-hidden rounded-full h-2 w-full"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
