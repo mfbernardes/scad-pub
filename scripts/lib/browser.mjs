@@ -168,6 +168,13 @@ export async function dismissWelcomePopup(page) {
     await dialog.locator("button[data-design]").first().click().catch(() => {});
     await dialog.waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
   }
+  // A closing dialog stays mounted for its exit animation, with the page behind
+  // it already reachable by role: the next click would land on the wrong layer.
+  await page
+    .locator('[data-slot="dialog-content"]')
+    .first()
+    .waitFor({ state: "detached", timeout: 3000 })
+    .catch(() => {});
 }
 
 // Shared timeout for openDialog/waitDialogClosed below: every hand-rolled
