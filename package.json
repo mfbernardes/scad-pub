@@ -31,7 +31,7 @@
     "i18n:status": "node scripts/i18n-status.mjs"
   },
   "dependencies": {
-    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
     "@radix-ui/react-alert-dialog": "^1.2.6",
     "@radix-ui/react-checkbox": "^1.4.6",
     "@radix-ui/react-dialog": "^1.1.17",
